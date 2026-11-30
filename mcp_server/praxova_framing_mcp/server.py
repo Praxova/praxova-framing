@@ -23,12 +23,20 @@ from __future__ import annotations
 import os
 from typing import Literal
 
-from mcp.server.fastmcp import FastMCP
+from importlib.metadata import PackageNotFoundError, version as _pkg_version
+
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+
+try:
+    __version__ = _pkg_version("praxova-framing-mcp")
+except PackageNotFoundError:  # running from a bare checkout
+    __version__ = "0.0.0+local"
 
 from .client import BridgeClient, BridgeRPCError, BridgeUnavailableError
 
 
-mcp = FastMCP("praxova-framing")
+mcp = MCPServer("praxova-framing", version=__version__)
 
 
 # ---------------------------------------------------------------------------
@@ -40,7 +48,7 @@ def _bridge_endpoint() -> tuple[str, int]:
     try:
         port = int(os.environ.get("PRAXOVA_BRIDGE_PORT", "9876"))
     except ValueError as e:
-        raise RuntimeError(
+        raise ToolError(
             f"PRAXOVA_BRIDGE_PORT is not a valid integer: "
             f"{os.environ.get('PRAXOVA_BRIDGE_PORT')!r}"
         ) from e
@@ -53,22 +61,26 @@ def _call(method: str, params: dict | None = None):
     BridgeUnavailableError -> a clear "start the bridge" message, since
     that's the most common cause of trouble during real use.
 
-    BridgeRPCError -> propagated; its str() already contains the bridge-
-    side error message and any data payload (e.g. valid_lengths_ft) so
-    the LLM agent has enough to self-correct.
+    BridgeRPCError -> re-raised as ToolError carrying its str(), which
+    already contains the bridge-side error message and any data payload
+    (e.g. valid_lengths_ft) so the LLM agent has enough to self-correct.
+
+    mcp 2.x masks any exception that isn't ToolError as a generic
+    "Error executing tool X", so every failure path must raise ToolError.
     """
     host, port = _bridge_endpoint()
     try:
         with BridgeClient(host, port) as cli:
             return cli.call(method, params)
     except BridgeUnavailableError as e:
-        raise RuntimeError(
+        raise ToolError(
             f"Praxova Framing MCP bridge unavailable at {host}:{port}. "
             f"In Blender, click 'Start MCP Bridge' in the Praxova N-panel "
             f"(or run bpy.ops.praxova.start_bridge() in the Python console). "
             f"Underlying error: {e}"
         ) from e
-    # BridgeRPCError intentionally propagates unwrapped.
+    except BridgeRPCError as e:
+        raise ToolError(str(e)) from e
 
 
 # ===========================================================================

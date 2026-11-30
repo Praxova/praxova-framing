@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "praxova-framing": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--frozen",
+        "--quiet",
+        "--directory",
+        "${CLAUDE_PROJECT_DIR:-.}/mcp_server",
+        "praxova-framing-mcp"
+      ]
+    }
+  }
+}
