@@ -2,6 +2,16 @@
 
 All notable changes to Praxova Framing are documented here. The project follows [Semantic Versioning](https://semver.org/) with the convention that pre-1.0 versions (0.x) are considered beta — APIs and data model may change between minor versions.
 
+## [0.7.2] — 2027-01-01
+
+### Added
+- **Mono-slope post-frame buildings**: `post_frame.py` (layout), `ops_post_frame.py` (`praxova.frame_post_building` operator), a Post Frame N-panel tab (with its own Generate Cut List button), the `frame_post_building` bridge method and its MCP tool. Creates a building, or rebuilds one in place keeping omitted settings. The layout is computed before the scene changes, so a rejected configuration has no effect. Method count 19 → 20.
+- **`treated` flag** on tagged material. Treated pieces show as `PT` and order separately in the cut list; output for untreated material is unchanged.
+- `list_objects` reports `POST_FRAME` containers with their full settings.
+- **Buying list and cutting plan** in the cut list (`cut_optimizer.py`): packs cuts onto stock up to 16 ft to minimize footage, reusing offcuts and allowing 1/8" per saw cut. The existing CUT LIST and ORDER SUMMARY sections are unchanged.
+- `tests/test_cut_optimizer.py`.
+- `tests/test_post_frame.py`: headless tests, including a check that no two generated pieces intersect. Smoke step `[59]`.
+
 ## [0.7.1] — 2026-06-27
 
 Roof / truss bridge parity for v0.7.0. A single `frame_roof` JSON-RPC method (and its FastMCP tool wrapper) brings site-built Fink truss framing onto the bridge, mirroring `frame_wall`'s CREATE/REBUILD shape: when the named Level has no Roof yet the call creates one (via the v0.7.0 `add_roof` operator internally, then writes the design config and frames), and when the Level already has a Roof the call reconfigures-and-reframes in place with omit-preserves semantics. One Roof per Level makes the Level the implicit discriminator, so there's no `roof_target` param (compare `frame_wall`'s `wall_target`). Reconfiguration and replacement are both REBUILD calls — no separate `configure_roof` or `remove_roof` (same pattern as walls having no `remove_wall`). Method count goes 18 → 19. No operator / geometry / data-model / cut-list behavior change — those all shipped in v0.7.0; this cycle is bridge + smoke + version + docs only.
