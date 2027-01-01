@@ -210,10 +210,10 @@ def run(host: str, port: int) -> int:
         # up CREATE succeeding on the same Level), and the A-suffix /
         # cut-angle annotations in generate_cutlist now that trusses
         # are reachable via the bridge.
-        assert r["addon_version"] == "0.7.1", (
-            f"expected addon_version 0.7.1, got {r['addon_version']!r}"
+        assert r["addon_version"] == "0.7.2", (
+            f"expected addon_version 0.7.2, got {r['addon_version']!r}"
         )
-        # Unreleased: 19 -> 20 for frame_post_building.
+        # v0.7.2: 19 -> 20 for frame_post_building.
         assert r["method_count"] == 20, (
             f"expected 20 methods, got {r['method_count']}"
         )
@@ -2639,6 +2639,7 @@ def run(host: str, port: int) -> int:
             "rejected rebuild changed the building")
         r = cli.call("generate_cutlist")
         assert "6x6x14 PT" in r["text"], r["text"]
+        assert "BUYING LIST" in r["text"], r["text"]
         print("  -> create, omit-preserving rebuild and rejection all ok")
 
         print("\nAll checks passed.")

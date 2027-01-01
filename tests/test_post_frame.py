@@ -199,7 +199,8 @@ class PostFrameTests(unittest.TestCase):
         self.assertIn("6x6x14 PT", text)
         # 200 sq ft of deck in 24"-wide offcut rows needs 7 sheets, not 9 pieces.
         self.assertRegex(text, r'7  x  3/4" PLY 4x8 H PT')
-        self.assertNotIn("2x6x14 PT", text)       # rafters are untreated
+        self.assertNotIn("2x6x14 A PT", text)     # rafters are untreated
+        self.assertIn("Total 1188 ft", text)
 
     def test_operator(self):
         bpy.context.view_layer.objects.active = None

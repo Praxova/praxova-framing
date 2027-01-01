@@ -1505,8 +1505,10 @@ def generate_cutlist() -> dict:
     LUMBER section renders as two subsections: CUT LIST (per-piece with
     a 'cut to N"' annotation when a piece is shorter than its stock) and
     ORDER SUMMARY (aggregated by stock SKU across orientations, with an
-    orientation parenthetical for traceability) - what you take to the
-    lumberyard.
+    orientation parenthetical for traceability, one board per piece).
+    It is followed by a BUYING LIST that packs the same cuts onto less
+    stock by reusing offcuts - what you take to the lumberyard - and a
+    CUTTING PLAN saying what to cut from each board.
 
     Errors with code -32003 if no Praxova-tagged material exists in the
     scene (place lumber, sheets, or panels first).

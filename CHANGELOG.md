@@ -2,12 +2,14 @@
 
 All notable changes to Praxova Framing are documented here. The project follows [Semantic Versioning](https://semver.org/) with the convention that pre-1.0 versions (0.x) are considered beta — APIs and data model may change between minor versions.
 
-## [Unreleased]
+## [0.7.2] — 2027-01-01
 
 ### Added
 - **Mono-slope post-frame buildings**: `post_frame.py` (layout), `ops_post_frame.py` (`praxova.frame_post_building` operator), a Post Frame N-panel tab (with its own Generate Cut List button), the `frame_post_building` bridge method and its MCP tool. Creates a building, or rebuilds one in place keeping omitted settings. The layout is computed before the scene changes, so a rejected configuration has no effect. Method count 19 → 20.
 - **`treated` flag** on tagged material. Treated pieces show as `PT` and order separately in the cut list; output for untreated material is unchanged.
 - `list_objects` reports `POST_FRAME` containers with their full settings.
+- **Buying list and cutting plan** in the cut list (`cut_optimizer.py`): packs cuts onto stock up to 16 ft to minimize footage, reusing offcuts and allowing 1/8" per saw cut. The existing CUT LIST and ORDER SUMMARY sections are unchanged.
+- `tests/test_cut_optimizer.py`.
 - `tests/test_post_frame.py`: headless tests, including a check that no two generated pieces intersect. Smoke step `[59]`.
 
 ## [0.7.1] — 2026-06-27

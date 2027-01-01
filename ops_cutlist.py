@@ -23,6 +23,9 @@ aggregates by stock SKU (nominal + stock length in feet) across orientations
 with an orientation parenthetical for traceability - what you actually
 take to the lumberyard.
 
+The BUYING LIST packs those same cuts onto as few feet of stock as possible,
+reusing offcuts, and the CUTTING PLAN shows what to cut from each board.
+
 SHEET and PANEL sections retain the v0.3.x single-section format. Neither
 has a cut-from-stock concept in v0.4.
 """
@@ -32,6 +35,8 @@ from collections import Counter
 from datetime import datetime
 
 import bpy
+
+from . import cut_optimizer, templates
 
 
 TEXT_DATABLOCK_NAME = "Praxova Cut List"
@@ -263,7 +268,62 @@ def _format_lumber_sections(pieces: list[dict]) -> tuple[list[str], int]:
         else:
             lines.append(f"  {total_sku:4d}  x  {sku}")
 
+    lines.append("")
+    lines.extend(_format_buying_list(pieces))
     return lines, total
+
+
+def _format_buying_list(pieces: list[dict]) -> list[str]:
+    """Render the BUYING LIST and CUTTING PLAN subsections.
+
+    Boards are capped at MAX_STOCK_LENGTH_IN (16 ft), the same limit plate
+    splicing uses, unless a cut needs something longer.
+    """
+    groups: dict[tuple[str, bool], list[dict]] = {}
+    for p in pieces:
+        groups.setdefault((p['nominal'], p['treated']), []).append(p)
+
+    def nominal_key(item):
+        nominal, treated = item[0]
+        try:
+            return (*map(int, nominal.split('x')), treated)
+        except ValueError:
+            return (999, 999, treated)
+
+    buy, plan = [], []
+    feet = feet_unpacked = 0.0
+    for (nominal, treated), group in sorted(groups.items(), key=nominal_key):
+        cuts = [p['cut_in'] for p in group]
+        # A piece's own stock is always allowed, so every cut has a home.
+        offered = {ft * 12.0 for ft in
+                   templates.LENGTHS_BY_TYPE.get(nominal, [])}
+        offered |= {p['stock_in'] for p in group}
+        longest = min(s for s in offered if s >= max(cuts) - 0.001)
+        limit = max(templates.MAX_STOCK_LENGTH_IN, longest)
+        boards = cut_optimizer.pack(cuts, [s for s in offered if s <= limit])
+        feet += sum(stock for stock, _ in boards) / 12
+        feet_unpacked += sum(p['stock_in'] for p in group) / 12
+
+        def sku(stock, nominal=nominal, treated=treated):
+            return (f"{nominal}x{_format_inches(stock / 12)}"
+                    f"{' PT' if treated else ''}")
+        for stock, qty in sorted(Counter(s for s, _ in boards).items()):
+            buy.append(f"  {qty:4d}  x  {sku(stock)}")
+        for (stock, row), qty in Counter(boards).items():
+            left = stock - sum(row) - cut_optimizer.KERF_IN * (len(row) - 1)
+            parts = " + ".join(f'{_format_inches(c)}"' for c in row)
+            plan.append(f"  {qty:4d}  x  {sku(stock)}:  {parts}"
+                        f"  (left {max(left, 0.0):.1f}\")")
+
+    buy_title = "LUMBER \u2014 BUYING LIST (offcuts reused)"
+    plan_title = "LUMBER \u2014 CUTTING PLAN"
+    return [
+        buy_title, "-" * len(buy_title), *buy,
+        f"  Total {_format_inches(feet)} ft, versus "
+        f"{_format_inches(feet_unpacked)} ft at one board per piece.",
+        '  Allows 1/8" per saw cut. No allowance for bad boards or mistakes.',
+        "", plan_title, "-" * len(plan_title), *plan,
+    ]
 
 
 # ---------------------------------------------------------------------------
