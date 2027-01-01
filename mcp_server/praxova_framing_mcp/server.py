@@ -1380,6 +1380,112 @@ def frame_roof(
 
 
 # ===========================================================================
+# Mono-slope post-frame building
+# ===========================================================================
+
+@mcp.tool()
+def frame_post_building(
+    target: str | None = None,
+    name: str | None = None,
+    location_m: list[float] | None = None,
+    rotation_deg_z: float | None = None,
+    length_in: float | None = None,
+    depth_in: float | None = None,
+    front_height_in: float | None = None,
+    pitch_rise_in: float | None = None,
+    eave_overhang_in: float | None = None,
+    rake_overhang_in: float | None = None,
+    posts_per_side: int | None = None,
+    post_nominal: Literal["4x4", "4x6", "6x6"] | None = None,
+    post_base_in: float | None = None,
+    pier_diameter_in: float | None = None,
+    pier_depth_in: float | None = None,
+    beam_nominal: Literal["2x4", "2x6", "2x8", "2x10", "2x12"] | None = None,
+    rafter_nominal: Literal["2x4", "2x6", "2x8", "2x10", "2x12"] | None = None,
+    rafter_spacing_in: float | None = None,
+    purlin_spacing_in: float | None = None,
+    roof_panels: bool | None = None,
+    floor: bool | None = None,
+    floor_clearance_in: float | None = None,
+    joist_nominal: Literal["2x4", "2x6", "2x8", "2x10", "2x12"] | None = None,
+    joist_spacing_in: float | None = None,
+    wall_studs: bool | None = None,
+    stud_nominal: Literal["2x4", "2x6"] | None = None,
+    stud_spacing_in: float | None = None,
+    sheathing: Literal["NONE", "OSB", "PLYWOOD"] | None = None,
+    door_wall: Literal["NONE", "FRONT", "BACK", "LEFT", "RIGHT"] | None = None,
+    door_offset_in: float | None = None,
+    door_ro_width_in: float | None = None,
+    door_ro_height_in: float | None = None,
+    door_header_nominal: Literal["2x4", "2x6", "2x8", "2x10", "2x12"] | None = None,
+    solar_rows: int | None = None,
+    solar_columns: int | None = None,
+    solar_length_in: float | None = None,
+    solar_width_in: float | None = None,
+    solar_thickness_in: float | None = None,
+    solar_gap_in: float | None = None,
+) -> dict:
+    """Create or rebuild a mono-slope (lean-to / shed roof) post-frame building.
+
+    Generates posts on concrete piers, two-ply beams, sloped rafters,
+    purlins, metal roofing, an optional raised floor, stud infill between
+    posts, optional 1/2" sheathing, one optional door, and optional solar
+    modules for checking array fit. Everything is tagged for
+    generate_cutlist; piers and solar modules are reference-only.
+
+    Omit `target` to CREATE (omitted settings use the defaults below). Pass
+    `target` to REBUILD that building in place (omitted settings keep their
+    current values). A rejected configuration never changes the scene.
+
+    Orientation: local +X is length, +Y runs from the FRONT (low) wall to
+    the BACK (high) wall, LEFT/RIGHT are the x=0 / x=length end walls. For
+    solar, face FRONT toward the equator. Local z=0 is grade.
+
+    NOT a structural design. It checks that pieces fit and come from
+    standard stock, not that they carry snow, wind or floor loads. Connector
+    hardware, birdsmouths and blocking at sheathing seams are not modeled.
+    Tell the user to have sizes and footings checked before building.
+
+    Args (inches unless noted; defaults apply on CREATE):
+        length_in, depth_in: Outside-of-post footprint (240 x 120).
+        front_height_in: Floor (or grade) to rafter underside at the front
+            wall (72). The beam hangs below this.
+        pitch_rise_in: Rise per 12" of run (4); 8 means 8/12.
+        eave_overhang_in: Horizontal overhang, front and back (6).
+        rake_overhang_in: Overhang past each end wall (12); under 3 omits
+            the fly rafters.
+        posts_per_side: Posts along front and along back (4).
+        post_nominal: "6x6". post_base_in: Pier top above grade (6).
+        pier_diameter_in, pier_depth_in: 16 x 48 below grade; 0 omits.
+        beam_nominal: "2x8", doubled. rafter_nominal: "2x6".
+        rafter_spacing_in: 16 OC. purlin_spacing_in: 24 OC, 2x4 flat.
+        roof_panels: 36"-coverage metal (true).
+        floor: Raised treated floor (true). floor_clearance_in: Grade to
+            joist underside (6). joist_nominal: "2x8". joist_spacing_in: 16.
+        wall_studs: Stud infill (true); required by sheathing and doors.
+        stud_nominal: "2x6". stud_spacing_in: 24 OC.
+        sheathing: "NONE", "OSB" or "PLYWOOD" (1/2", "NONE").
+        door_wall: Wall holding the door ("NONE"). door_offset_in: Left/front
+            corner to rough opening (72). door_ro_width_in,
+            door_ro_height_in: Rough opening (38 x 85).
+        solar_rows, solar_columns: Portrait modules (0 x 0). solar_length_in,
+            solar_width_in, solar_thickness_in, solar_gap_in: Module size and
+            clamp gap (68.8 x 41.5 x 1.6, 0.75).
+        name: Name for a new building. location_m: [x, y, z] meters.
+        rotation_deg_z: Rotation about Z in degrees.
+
+    Returns:
+        name: building container; pass as `target` to rebuild.
+        created: True on CREATE, False on REBUILD.
+        summary: roof angle and size, wall heights, post spacing, concrete
+            volume, solar margins and piece counts.
+        config: every effective setting.
+    """
+    params = {k: v for k, v in locals().items() if v is not None}
+    return _call("frame_post_building", params)
+
+
+# ===========================================================================
 # Cut list
 # ===========================================================================
 

@@ -20,6 +20,8 @@ import bpy
 from mathutils import Vector
 
 from . import bridge
+from .. import ops_post_frame
+from .. import post_frame
 from .. import templates
 from .. import __version__
 from ..ops_cutlist import TEXT_DATABLOCK_NAME, _disk_path_for_current_blend
@@ -511,7 +513,22 @@ def _is_praxova_managed(obj: bpy.types.Object) -> bool:
     building_tag = getattr(obj, 'praxova_building', None)
     if building_tag is not None and building_tag.is_building:
         return True
+    post_tag = getattr(obj, 'praxova_post_frame', None)
+    if post_tag is not None and post_tag.is_post_frame:
+        return True
     return False
+
+
+def _serialize_post_frame(obj: bpy.types.Object) -> dict:
+    """Post-frame Empty -> dict with the config frame_post_building accepts."""
+    return {
+        "name": obj.name,
+        "category": "POST_FRAME",
+        "location_m": list(obj.location),
+        "rotation_deg_z": math.degrees(obj.rotation_euler[2]),
+        "config": ops_post_frame.read_config(obj),
+        "piece_count": len(obj.children),
+    }
 
 
 def _serialize_opening(op) -> dict:
@@ -656,6 +673,9 @@ def _serialize_object(obj: bpy.types.Object) -> dict:
     building_tag = getattr(obj, 'praxova_building', None)
     if building_tag is not None and building_tag.is_building:
         return _serialize_building(obj)
+    post_tag = getattr(obj, 'praxova_post_frame', None)
+    if post_tag is not None and post_tag.is_post_frame:
+        return _serialize_post_frame(obj)
     return _serialize_material(obj)
 
 
@@ -3099,6 +3119,74 @@ def frame_roof(params: dict) -> dict:
 
 
 # ===========================================================================
+# Mono-slope post-frame building
+# ===========================================================================
+
+_POST_FRAME_META = ("name", "target", "location_m", "rotation_deg_z")
+
+
+def frame_post_building(params: dict) -> dict:
+    """Create a mono-slope post-frame building, or rebuild one in place.
+
+    CREATE when `target` is omitted: settings not supplied take the
+    post_frame.FIELDS defaults. REBUILD when `target` names an existing
+    post-frame container: settings not supplied keep their current values.
+
+    The whole layout is computed before the scene is touched, so a rejected
+    configuration creates nothing and leaves an existing building unchanged.
+
+    Errors: APP_OBJECT_NOT_FOUND (target missing); INVALID_PARAMS (target
+    isn't a post frame, name collision, bad setting, or a configuration that
+    can't be laid out - message starts "Post frame:").
+    """
+    name = _optional(params, "name", str)
+    target_name = _optional(params, "target", str)
+    location = _location_param(params)
+    rotation = _optional(params, "rotation_deg_z", (int, float))
+    if isinstance(rotation, bool):
+        raise bridge.RPCError(
+            bridge.INVALID_PARAMS,
+            'Parameter "rotation_deg_z" must be a number, got bool')
+
+    target = None
+    if target_name is not None:
+        target = bpy.context.scene.objects.get(target_name)
+        if target is None:
+            raise bridge.RPCError(
+                APP_OBJECT_NOT_FOUND,
+                f"No object named {target_name!r} in scene")
+        if not target.praxova_post_frame.is_post_frame:
+            raise bridge.RPCError(
+                bridge.INVALID_PARAMS,
+                f"Object {target_name!r} is not a Praxova post-frame building")
+    elif name is not None and name in bpy.data.objects:
+        raise bridge.RPCError(
+            bridge.INVALID_PARAMS,
+            f'name {name!r} already exists in the scene')
+
+    raw = {k: v for k, v in params.items()
+           if k not in _POST_FRAME_META and v is not None}
+    try:
+        base = ops_post_frame.read_config(target) if target else None
+        cfg = post_frame.normalize_config(raw, base)
+        empty, summary = ops_post_frame.build(
+            bpy.context, cfg, target=target, name=name)
+    except post_frame.PostFrameError as e:
+        raise bridge.RPCError(bridge.INVALID_PARAMS, str(e)) from e
+
+    if location is not None:
+        empty.location = location
+    if rotation is not None:
+        empty.rotation_euler[2] = math.radians(rotation)
+    return {
+        "name": empty.name,
+        "created": target is None,
+        "summary": summary,
+        "config": ops_post_frame.read_config(empty),
+    }
+
+
+# ===========================================================================
 # Cut list
 # ===========================================================================
 
@@ -3191,6 +3279,7 @@ METHODS = {
     # reconfigure-and-reframe) — mirrors frame_wall's single-method
     # shape. method_count 18 -> 19.
     "frame_roof": frame_roof,
+    "frame_post_building": frame_post_building,
     "generate_cutlist": generate_cutlist,
     "set_imperial_units": set_imperial_units,
 }

@@ -4,7 +4,7 @@ import math
 
 import bpy
 
-from . import templates
+from . import ops_post_frame, post_frame, templates
 from . import server as _server  # v0.3: bridge state for the MCP Bridge subpanel
 
 
@@ -1234,6 +1234,66 @@ class PRAXOVA_PT_roof_framing(bpy.types.Panel):
         )
         col.label(text=f"Peak height: {_fmt_ft_in(peak_in)}")
         col.label(text=f"Top chord: {_fmt_ft_in(top_len_in)}")
+
+
+# ===========================================================================
+# Post Frame tab
+# ===========================================================================
+
+_POST_FRAME_GROUPS = (
+    ("Building", ("length_in", "depth_in", "front_height_in", "pitch_rise_in",
+                  "eave_overhang_in", "rake_overhang_in")),
+    ("Posts and Piers", ("posts_per_side", "post_nominal", "post_base_in",
+                         "pier_diameter_in", "pier_depth_in")),
+    ("Roof", ("beam_nominal", "rafter_nominal", "rafter_spacing_in",
+              "purlin_spacing_in", "roof_panels")),
+    ("Floor", ("floor", "floor_clearance_in", "joist_nominal",
+               "joist_spacing_in")),
+    ("Walls", ("wall_studs", "stud_nominal", "stud_spacing_in", "sheathing")),
+    ("Door", ("door_wall", "door_offset_in", "door_ro_width_in",
+              "door_ro_height_in", "door_header_nominal")),
+    ("Solar Modules", ("solar_rows", "solar_columns", "solar_length_in",
+                       "solar_width_in", "solar_thickness_in",
+                       "solar_gap_in")),
+)
+
+
+class PRAXOVA_PT_post_frame(bpy.types.Panel):
+    """Mono-slope (lean-to) post-frame building settings."""
+
+    bl_idname = "PRAXOVA_PT_post_frame"
+    bl_label = "Post Frame"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = "Praxova"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        layout = self.layout
+        empty = ops_post_frame.find_container(context.active_object)
+        if empty is None:
+            layout.operator("praxova.frame_post_building", icon='ADD',
+                            text="Add Post-Frame Building")
+            return
+        layout.label(text=empty.name, icon='HOME')
+        for title, keys in _POST_FRAME_GROUPS:
+            col = layout.box().column(align=True)
+            col.label(text=title)
+            for key in keys:
+                col.prop(empty.praxova_post_frame, key)
+        try:
+            info = post_frame.compute_plan(
+                ops_post_frame.read_config(empty))["summary"]
+        except post_frame.PostFrameError as e:
+            layout.label(text=str(e), icon='ERROR')
+        else:
+            col = layout.column(align=True)
+            col.label(text=f"Roof angle: {info['roof_angle_deg']}\u00b0")
+            col.label(text="Roof slope: "
+                      + _fmt_ft_in(info['roof_slope_length_in']))
+        layout.operator("praxova.frame_post_building", icon='FILE_REFRESH',
+                        text="Rebuild Post Frame")
+        layout.operator("praxova.generate_cutlist", icon='FILE_TEXT')
 
 
 # ===========================================================================

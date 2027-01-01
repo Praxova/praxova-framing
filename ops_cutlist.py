@@ -91,9 +91,9 @@ def _sheet_sort_key(label: str):
     Label format: '<thickness>" <MAT> <size> <orient>', e.g. '1/2" PLY 4x8 V'.
     """
     parts = label.split()
-    if len(parts) != 4:
+    if len(parts) not in (4, 5):
         return (label,)
-    thickness_str, material, size, orient = parts
+    thickness_str, material, size, orient = parts[:4]
     # Convert "1/2" to a sortable float.
     thickness_val = 0.0
     try:
@@ -105,7 +105,7 @@ def _sheet_sort_key(label: str):
             thickness_val = float(num)
     except (ValueError, ZeroDivisionError):
         pass
-    return (thickness_val, material, size, orient)
+    return (thickness_val, material, size, orient, *parts[4:])
 
 
 def _panel_sort_key(label: str):
@@ -179,18 +179,20 @@ def _format_lumber_sections(pieces: list[dict]) -> tuple[list[str], int]:
     # pieces). v0.7 added the two angle components; wall pieces carry
     # 0.0 / 0.0, so non-truss aggregation is byte-for-byte unchanged.
     cut_counter: dict[
-        tuple[str, float, float, float, float], int
+        tuple[str, float, float, float, float, bool], int
     ] = {}
 
     # Order aggregation: key = (nominal_sort_tuple, stock_ft).
     # Value = {orient_short: count}. Numeric nominal tuple so '2x10' sorts
     # after '2x4' instead of alphabetically.
-    order_data: dict[tuple[tuple[int, int], int], dict[str, int]] = {}
+    # Treated stock is a separate SKU, so the key also carries that flag.
+    order_data: dict[tuple[tuple[int, int], int, bool], dict[str, int]] = {}
 
     for p in pieces:
         cut_key = (
             p['label'], p['cut_in'], p['stock_in'],
             p['cut_angle_start_deg'], p['cut_angle_end_deg'],
+            p['treated'],
         )
         cut_counter[cut_key] = cut_counter.get(cut_key, 0) + 1
 
@@ -200,7 +202,7 @@ def _format_lumber_sections(pieces: list[dict]) -> tuple[list[str], int]:
         except (ValueError, IndexError):
             nominal_tuple = (999, 999)
         stock_ft = int(round(p['stock_in'] / 12))
-        order_key = (nominal_tuple, stock_ft)
+        order_key = (nominal_tuple, stock_ft, p['treated'])
         bucket = order_data.setdefault(order_key, {})
         bucket[p['orient_short']] = bucket.get(p['orient_short'], 0) + 1
 
@@ -214,10 +216,12 @@ def _format_lumber_sections(pieces: list[dict]) -> tuple[list[str], int]:
     total = 0
     cut_sorted = sorted(
         cut_counter.items(),
-        key=lambda kv: _lumber_sort_key(kv[0][0]) + (kv[0][1],),
+        key=lambda kv: _lumber_sort_key(kv[0][0]) + (kv[0][1], kv[0][5]),
     )
-    for (label, cut_in, stock_in, a_start, a_end), qty in cut_sorted:
+    for (label, cut_in, stock_in, a_start, a_end, treated), qty in cut_sorted:
         total += qty
+        if treated:
+            label = f"{label} PT"
         # Epsilon comparison: floats stored on a FloatProperty can pick up
         # tiny rounding error. 0.01" is well below any practical cut
         # precision so it doesn't suppress real cuts.
@@ -243,9 +247,9 @@ def _format_lumber_sections(pieces: list[dict]) -> tuple[list[str], int]:
     lines.append(order_title)
     lines.append("-" * len(order_title))
 
-    for (nominal_tuple, stock_ft), orients in sorted(order_data.items()):
+    for (nominal_tuple, stock_ft, treated), orients in sorted(order_data.items()):
         nominal_str = f"{nominal_tuple[0]}x{nominal_tuple[1]}"
-        sku = f"{nominal_str}x{stock_ft}"
+        sku = f"{nominal_str}x{stock_ft}{' PT' if treated else ''}"
         total_sku = sum(orients.values())
         if len(orients) > 1:
             # Sort V before H for consistent reading order.
@@ -281,7 +285,8 @@ def _build_report() -> tuple[str, int, dict[str, int]]:
         if tag is None or not tag.is_lumber:
             continue
         if tag.category == 'SHEET':
-            sheet_counter[tag.cutlist_label] += 1
+            suffix = " PT" if tag.treated else ""
+            sheet_counter[tag.cutlist_label + suffix] += 1
         elif tag.category == 'PANEL':
             panel_counter[tag.cutlist_label] += 1
         else:
@@ -292,6 +297,7 @@ def _build_report() -> tuple[str, int, dict[str, int]]:
                 'nominal': tag.nominal_size,
                 'cut_in': cut_in,
                 'stock_in': stock_in,
+                'treated': bool(tag.treated),
                 # v0.7: ANGLED -> 'A' alongside VERTICAL -> 'V', else 'H'.
                 # Mirrors templates.lumber_cutlist_label's suffix dict so
                 # the orientation glyph matches the cutlist_label suffix.

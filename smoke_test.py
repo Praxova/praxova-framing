@@ -213,8 +213,9 @@ def run(host: str, port: int) -> int:
         assert r["addon_version"] == "0.7.1", (
             f"expected addon_version 0.7.1, got {r['addon_version']!r}"
         )
-        assert r["method_count"] == 19, (
-            f"expected 19 methods, got {r['method_count']}"
+        # Unreleased: 19 -> 20 for frame_post_building.
+        assert r["method_count"] == 20, (
+            f"expected 20 methods, got {r['method_count']}"
         )
 
         print("\n[2] get_scene_info")
@@ -2609,6 +2610,36 @@ def run(host: str, port: int) -> int:
             "  -> failed CREATE left no stranded Roof "
             "(atomicity confirmed)"
         )
+
+        # --- Mono-slope post-frame building ---
+        print("\n[59] frame_post_building CREATE, REBUILD, rejection")
+        r = cli.call("frame_post_building", {
+            "name": "Smoke Shed", "pitch_rise_in": 8,
+            "solar_rows": 2, "solar_columns": 6,
+        })
+        assert r["created"] is True and r["name"] == "Smoke Shed"
+        assert r["summary"]["post_count"] == 8
+        assert r["summary"]["solar"]["modules"] == 12
+        r = cli.call("frame_post_building", {
+            "target": "Smoke Shed", "posts_per_side": 3,
+        })
+        assert r["created"] is False
+        assert r["summary"]["post_count"] == 6
+        assert r["config"]["pitch_rise_in"] == 8, "omitted setting not kept"
+        try:
+            cli.call("frame_post_building", {
+                "target": "Smoke Shed", "solar_columns": 7,
+            })
+            raise AssertionError("oversized solar array was accepted")
+        except RuntimeError as e:
+            assert "Post frame:" in str(e), str(e)
+        r = cli.call("list_objects")
+        shed = [o for o in r["objects"] if o["category"] == "POST_FRAME"]
+        assert len(shed) == 1 and shed[0]["config"]["solar_columns"] == 6, (
+            "rejected rebuild changed the building")
+        r = cli.call("generate_cutlist")
+        assert "6x6x14 PT" in r["text"], r["text"]
+        print("  -> create, omit-preserving rebuild and rejection all ok")
 
         print("\nAll checks passed.")
         return 0

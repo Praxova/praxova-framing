@@ -209,6 +209,18 @@ The truss geometry follows the TPI/SBCA simple-symmetric Fink convention with fo
 
 v0.7.0 ships a **centerline / stick model**: each member is rendered as a square-ended box centered on its centerline, with the cut-angle metadata stored on the lumber tag but not yet applied to the mesh. The cut list is fully accurate at this stage (lengths AND cut angles per piece) — what the carpenter takes to the miter saw is correct regardless of how the viewport mesh looks. Mitered joinery (members that physically interlock at the joints) is deferred; the lumber tags already carry the angles, so the future mitered-mesh pass slots in without further data-path changes.
 
+## Post-frame buildings (unreleased)
+
+Mono-slope (lean-to / shed roof) buildings on posts, from the **Post Frame** tab or the `frame_post_building` bridge method. One container Empty holds the settings; rebuilding replaces the generated pieces and keeps anything else you parented to it.
+
+Generates posts on concrete piers, two-ply beams with staggered splices, sloped rafters, flat 2x4 purlins, metal roofing, an optional raised floor, stud infill between posts, optional 1/2" sheathing, and one optional door. Optional solar modules check that an array fits the roof. Piers and modules are reference-only and stay out of the cut list. Treated stock is listed separately as `PT`, and sheet offcuts are reused before a new sheet is counted.
+
+Local +X is length; +Y runs from the FRONT (low) wall to the BACK (high) wall; z=0 is grade.
+
+**This is a layout tool, not a structural design.** It checks that pieces fit together and come from standard stock. It does not check snow, wind, uplift or floor loads. Connector hardware, birdsmouths and blocking at sheathing seams are not modeled.
+
+Tests: `blender --background --factory-startup --python-exit-code 1 --python tests/test_post_frame.py`
+
 ## Geometry orientation
 
 Same convention for all materials:
